@@ -1,60 +1,20 @@
-###############################
-# Common defaults/definitions #
-###############################
+.PHONY: up down clean logs test
 
-# Checks two given strings for equality.
-eq = $(if $(or $(1),$(2)),$(and $(findstring $(1),$(2)),\
-                                $(findstring $(2),$(1))),1)
+# Start the database, run migrations once, then start two API replicas and Nginx.
+up:
+	docker compose up --build --scale app=2
 
+# Run integration tests in the isolated Compose test profile.
+test:
+	docker compose --profile test run --build --rm test
 
+# Stop containers but preserve the database volume.
+down:
+	docker compose down --remove-orphans
 
+# Destructive reset: remove containers and persisted database data.
+clean:
+	docker compose down --remove-orphans --volumes
 
-###########
-# Aliases #
-###########
-
-down: docker.down
-
-
-up: docker.up
-
-
-
-
-###################
-# Docker commands #
-###################
-
-# Stop Docker Compose environment and remove all related containers.
-#
-# Usage:
-#	make docker.down
-
-docker.down:
-	-docker compose down --rmi=local -v
-
-
-# Run Docker Compose environment.
-#
-# Usage:
-#	make docker.up [( [background=no]
-#	                | background=yes [log=(no|yes)] )]
-
-docker.up: docker.down
-	docker compose up --build \
-		$(if $(call eq,$(background),yes),-d,--abort-on-container-exit)
-ifeq ($(background),yes)
-ifeq ($(log),yes)
+logs:
 	docker compose logs -f
-endif
-endif
-
-
-
-
-##################
-# .PHONY section #
-##################
-
-.PHONY: down up \
-        docker.down docker.up
